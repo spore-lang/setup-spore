@@ -1,0 +1,60 @@
+name: Setup Spore
+description: Download, verify, cache, and install the Spore toolchain (CLI suite and spore-lsp) from GitHub Releases.
+author: Spore contributors
+
+branding:
+  icon: package
+  color: green
+
+inputs:
+  version:
+    description: >-
+      Spore version to install: exact SemVer (e.g. 0.0.1-alpha.1 or v0.0.1-alpha.1),
+      "latest" (latest stable release), or "prerelease" (latest release including
+      pre-releases). If omitted, reads version-file when set, otherwise resolves "latest".
+    required: false
+    default: ""
+  version-file:
+    description: >-
+      Optional path to a version file (.spore-version or spore.toml with requires-spore).
+    required: false
+    default: ""
+  repository:
+    description: GitHub repository hosting Spore releases.
+    required: false
+    default: spore-lang/spore
+  token:
+    description: GitHub token used for release API lookups and downloads.
+    required: false
+    default: ${{ github.token }}
+  base-url:
+    description: >-
+      Optional base URL override for release assets (supports https:// or file://
+      for offline verification).
+    required: false
+    default: ""
+
+outputs:
+  version:
+    description: Installed Spore SemVer version (without leading v).
+    value: ${{ steps.install.outputs.version }}
+  bin-dir:
+    description: Directory containing installed Spore binaries added to PATH.
+    value: ${{ steps.install.outputs.bin_dir }}
+  cache-hit:
+    description: Whether the requested Spore version was restored from the tool cache ("true" or "false").
+    value: ${{ steps.install.outputs.cache_hit }}
+
+runs:
+  using: composite
+  steps:
+    - name: Install Spore release binaries
+      id: install
+      shell: bash
+      env:
+        INPUT_VERSION: ${{ inputs.version }}
+        INPUT_VERSION_FILE: ${{ inputs.version-file }}
+        INPUT_REPOSITORY: ${{ inputs.repository }}
+        INPUT_TOKEN: ${{ inputs.token }}
+        INPUT_BASE_URL: ${{ inputs.base-url }}
+      run: python3 -I "${GITHUB_ACTION_PATH}/src/install.py"

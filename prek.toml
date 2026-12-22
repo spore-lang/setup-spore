@@ -1,0 +1,87 @@
+default_install_hook_types = ["pre-commit", "commit-msg"]
+default_stages = ["pre-commit"]
+
+[[repos]]
+repo = "builtin"
+hooks = [
+  { id = "check-added-large-files" },
+  { id = "check-case-conflict" },
+  { id = "check-executables-have-shebangs" },
+  { id = "check-json" },
+  { id = "check-merge-conflict" },
+  { id = "check-symlinks" },
+  { id = "check-toml" },
+  { id = "check-yaml" },
+  { id = "detect-private-key" },
+  { id = "destroyed-symlinks" },
+  { id = "end-of-file-fixer", args = ["--check"] },
+  { id = "fix-byte-order-marker", args = ["--check"] },
+  { id = "mixed-line-ending", args = ["--fix=no"] },
+  { id = "trailing-whitespace", args = ["--check"] },
+]
+
+[[repos]]
+repo = "https://github.com/tombi-toml/tombi-pre-commit"
+rev = "d89e7f1227a0574e4bd50f58c7ac72b08b245e04"  # frozen: v1.9.0
+hooks = [
+  { id = "tombi-format", args = ["--check"] },
+  { id = "tombi-lint", args = ["--error-on-warnings"] },
+]
+
+[[repos]]
+repo = "https://github.com/zizmorcore/zizmor-pre-commit"
+rev = "c92afdf2c6ca336aaa8f39e2bd8d48f62dbd8e1f"  # frozen: v1.31.1
+hooks = [
+  { id = "zizmor", args = ["--offline", "--strict-collection", "--min-severity=medium"] },
+]
+
+[[repos]]
+repo = "https://github.com/crate-ci/typos"
+rev = "7f9d0819ca1c008ade73f4b41fa9d258d48f605b"  # frozen: v1.51.1
+hooks = [
+  { id = "typos", args = ["--force-exclude"] },
+]
+
+[[repos]]
+repo = "https://github.com/zendev-lab/zendev"
+rev = "66d020624b6d3e318c3e5c26acab29458998b74d"  # frozen: v0.6.0
+hooks = [
+  { id = "zendev-message-check", args = ["--profile", "zendev"], stages = ["commit-msg"] },
+]
+
+[[repos]]
+repo = "local"
+hooks = [
+  {
+    id = "renovate-schema",
+    name = "Renovate configuration schema",
+    entry = "check-jsonschema --builtin-schema vendor.renovate",
+    language = "python",
+    additional_dependencies = ["check-jsonschema==0.39.0"],
+    files = '^\.github/renovate\.json$',
+  },
+  {
+    id = "rumdl",
+    name = "Markdown structure",
+    entry = "rumdl check",
+    language = "python",
+    additional_dependencies = ["rumdl==0.3.0"],
+    types = ["markdown"],
+  },
+  {
+    id = "lychee",
+    name = "Local documentation links",
+    entry = "lychee --offline --scheme file --no-progress",
+    language = "python",
+    additional_dependencies = ["lychee-bin==0.24.2"],
+    types = ["markdown"],
+  },
+  {
+    id = "unit-tests",
+    name = "Installer unit tests",
+    entry = "python3 -I -B -m unittest discover -s tests",
+    language = "system",
+    files = '^(src|tests)/.*\.py$',
+    pass_filenames = false,
+  },
+]

@@ -1,0 +1,76 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Publish GitHub Release and major tag
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: "3.13"
+
+      - name: Run unit tests
+        run: python3 -I -m unittest discover -s tests -v
+
+      - name: Verify tag and publish release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
+          REPO: ${{ github.repository }}
+        run: |
+          if [[ ! "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-(alpha|beta|rc)\.(0|[1-9][0-9]*))?$ ]]; then
+            echo "error: invalid release tag: $TAG" >&2
+            exit 1
+          fi
+          git merge-base --is-ancestor "$SHA" origin/main
+
+          major="v${BASH_REMATCH[1]}"
+          prerelease_flags=()
+          is_prerelease="false"
+          if [[ -n "${BASH_REMATCH[4]}" ]]; then
+            prerelease_flags=(--prerelease --latest=false)
+            is_prerelease="true"
+          fi
+
+          if ! gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
+            gh release create "$TAG" \
+              --repo "$REPO" \
+              --verify-tag \
+              --title "$TAG" \
+              --generate-notes \
+              "${prerelease_flags[@]}"
+          fi
+
+          if [[ "$is_prerelease" = "false" ]]; then
+            if gh api "repos/${REPO}/git/ref/tags/${major}" >/dev/null 2>&1; then
+              gh api -X PATCH "repos/${REPO}/git/refs/tags/${major}" \
+                -f sha="$SHA" \
+                -F force=true >/dev/null
+            else
+              gh api -X POST "repos/${REPO}/git/refs" \
+                -f ref="refs/tags/${major}" \
+                -f sha="$SHA" >/dev/null
+            fi
+          fi

@@ -1,0 +1,5 @@
+[global]
+disable = ["MD013", "MD036"]
+
+[per-file-ignores]
+".github/pull_request_template.md" = ["MD041"]

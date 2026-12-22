@@ -1,0 +1,107 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  static-checks:
+    name: Static checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: "3.13"
+
+      - uses: j178/prek-action@a823005f58e444f53aa44082571ac2cc45c38a87 # v3.1.3
+
+      - name: Lint GitHub Actions workflows
+        uses: jdx/arbitre@e96132ce6c8d7f0053b56b652f86d8b5ae3e8ef5 # v3.1.0
+        with:
+          online: "false"
+
+  test-action:
+    name: Test action (${{ matrix.label }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: linux-x86_64
+            runner: ubuntu-24.04
+          - label: linux-aarch64
+            runner: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: "3.13"
+
+      - name: Run unit tests
+        run: python3 -I -m unittest discover -s tests -v
+
+      - name: Build synthetic Spore release bundle for smoke test
+        shell: bash
+        env:
+          BUNDLE_DIR: ${{ runner.temp }}/fake-spore-bundle
+        run: |
+          python3 -I - "$BUNDLE_DIR" <<'PY'
+          import sys
+          from pathlib import Path
+
+          sys.path.insert(0, str(Path("src").resolve()))
+          sys.path.insert(0, str(Path("tests").resolve()))
+          import install
+          import test_install
+
+          target = install.detect_target()
+          test_install.build_fake_bundle(Path(sys.argv[1]), "0.0.1-alpha.1", target)
+          PY
+
+      - name: Run setup-spore (cold download)
+        id: cold
+        uses: ./
+        with:
+          version: 0.0.1-alpha.1
+          base-url: file://${{ runner.temp }}/fake-spore-bundle
+
+      - name: Verify cold install outputs and binaries on PATH
+        shell: bash
+        env:
+          OUT_VERSION: ${{ steps.cold.outputs.version }}
+          OUT_CACHE_HIT: ${{ steps.cold.outputs.cache-hit }}
+        run: |
+          test "$OUT_VERSION" = "0.0.1-alpha.1"
+          test "$OUT_CACHE_HIT" = "false"
+          test "$(spore)" = "spore 0.0.1-alpha.1"
+          test "$(spore-lsp)" = "spore-lsp 0.0.1-alpha.1"
+
+      - name: Run setup-spore (warm tool cache)
+        id: warm
+        uses: ./
+        with:
+          version: 0.0.1-alpha.1
+          base-url: file://${{ runner.temp }}/nonexistent-bundle
+
+      - name: Verify warm cache hit
+        shell: bash
+        env:
+          OUT_CACHE_HIT: ${{ steps.warm.outputs.cache-hit }}
+        run: test "$OUT_CACHE_HIT" = "true"
