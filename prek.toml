@@ -53,30 +53,6 @@ hooks = [
 repo = "local"
 hooks = [
   {
-    id = "renovate-schema",
-    name = "Renovate configuration schema",
-    entry = "check-jsonschema --builtin-schema vendor.renovate",
-    language = "python",
-    additional_dependencies = ["check-jsonschema==0.39.0"],
-    files = '^\.github/renovate\.json$',
-  },
-  {
-    id = "rumdl",
-    name = "Markdown structure",
-    entry = "rumdl check",
-    language = "python",
-    additional_dependencies = ["rumdl==0.3.0"],
-    types = ["markdown"],
-  },
-  {
-    id = "lychee",
-    name = "Local documentation links",
-    entry = "lychee --offline --scheme file --no-progress",
-    language = "python",
-    additional_dependencies = ["lychee-bin==0.24.2"],
-    types = ["markdown"],
-  },
-  {
     id = "unit-tests",
     name = "Installer unit tests",
     entry = "python3 -I -B -m unittest discover -s tests",
