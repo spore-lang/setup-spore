@@ -24,8 +24,22 @@ hooks = [
 repo = "https://github.com/tombi-toml/tombi-pre-commit"
 rev = "d89e7f1227a0574e4bd50f58c7ac72b08b245e04"  # frozen: v1.9.0
 hooks = [
-  { id = "tombi-format", args = ["--check"] },
-  { id = "tombi-lint", args = ["--error-on-warnings"] },
+  { id = "tombi-format", args = ["--check"], exclude = "^mise\\.lock$" },
+  { id = "tombi-lint", args = ["--error-on-warnings"], exclude = "^mise\\.lock$" },
+]
+
+[[repos]]
+repo = "https://github.com/python-jsonschema/check-jsonschema"
+rev = "5cd68003238a7d47422b94d96a5fa492667cc92c"  # frozen: 0.40.0
+hooks = [
+  { id = "check-renovate" },
+]
+
+[[repos]]
+repo = "https://github.com/rvben/rumdl-pre-commit"
+rev = "1f6f8de598174a974d62541e46694dfa52d6b563"  # frozen: v0.4.3
+hooks = [
+  { id = "rumdl-check" },
 ]
 
 [[repos]]
@@ -52,6 +66,13 @@ hooks = [
 [[repos]]
 repo = "local"
 hooks = [
+  {
+    id = "lychee",
+    name = "Local documentation links",
+    entry = "lychee --offline --scheme file --no-progress",
+    language = "system",
+    types = ["markdown"],
+  },
   {
     id = "unit-tests",
     name = "Installer unit tests",
