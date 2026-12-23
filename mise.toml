@@ -1,0 +1,11 @@
+[tools]
+prek = "0.6.1"
+lychee = "0.24.2"
+
+[tasks.check]
+description = "Run read-only static analysis and Markdown/link checks"
+run = [
+  "mise tasks validate",
+  "prek validate-config prek.toml",
+  "prek run --all-files",
+]
