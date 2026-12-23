@@ -62,8 +62,25 @@ jobs:
           asset="${root}.tar.gz"
           stage="${BUNDLE_DIR}/stage/${root}/bin"
           mkdir -p "$stage"
-          for name in spore sp sporec spc sporex spx spore-lsp; do
-            printf '#!/bin/sh\necho "%s %s"\n' "$name" "$VERSION" > "${stage}/${name}"
+          for name in spore sp sporec spc spore-lsp; do
+            cat > "${stage}/${name}" <<EOF
+          #!/bin/sh
+          case "\${1:-}" in
+            --version) printf '%s %s\n' '${name}' '${VERSION}' ;;
+            --help) printf 'Usage: %s\n' '${name}' ;;
+            *) printf '%s: unexpected argument\n' '${name}' >&2; exit 2 ;;
+          esac
+          EOF
+            chmod +x "${stage}/${name}"
+          done
+          for name in sporex spx; do
+            cat > "${stage}/${name}" <<EOF
+          #!/bin/sh
+          case "\${1:-}" in
+            --help) printf 'Usage: %s\n' '${name}' ;;
+            *) printf '%s: unexpected argument\n' '${name}' >&2; exit 2 ;;
+          esac
+          EOF
             chmod +x "${stage}/${name}"
           done
           tar -czf "${BUNDLE_DIR}/${asset}" -C "${BUNDLE_DIR}/stage" "$root"
@@ -81,12 +98,19 @@ jobs:
         shell: bash
         env:
           OUT_VERSION: ${{ steps.cold.outputs.version }}
+          OUT_BIN_DIR: ${{ steps.cold.outputs.bin-dir }}
           OUT_CACHE_HIT: ${{ steps.cold.outputs.cache-hit }}
         run: |
           test "$OUT_VERSION" = "0.0.1-alpha.1"
           test "$OUT_CACHE_HIT" = "false"
-          test "$(spore)" = "spore 0.0.1-alpha.1"
-          test "$(spore-lsp)" = "spore-lsp 0.0.1-alpha.1"
+          test -d "$OUT_BIN_DIR"
+          for name in spore sp sporec spc sporex spx spore-lsp; do
+            test "$(command -v "$name")" = "${OUT_BIN_DIR}/${name}"
+            "$name" --help >/dev/null
+          done
+          for name in spore sp sporec spc spore-lsp; do
+            test "$("$name" --version)" = "${name} ${OUT_VERSION}"
+          done
 
       - name: Run setup-spore (warm tool cache)
         id: warm
@@ -98,5 +122,9 @@ jobs:
       - name: Verify warm cache hit
         shell: bash
         env:
+          COLD_BIN_DIR: ${{ steps.cold.outputs.bin-dir }}
+          OUT_BIN_DIR: ${{ steps.warm.outputs.bin-dir }}
           OUT_CACHE_HIT: ${{ steps.warm.outputs.cache-hit }}
-        run: test "$OUT_CACHE_HIT" = "true"
+        run: |
+          test "$OUT_CACHE_HIT" = "true"
+          test "$OUT_BIN_DIR" = "$COLD_BIN_DIR"
