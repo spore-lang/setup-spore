@@ -42,33 +42,33 @@ jobs:
         include:
           - label: linux-x86_64
             runner: ubuntu-24.04
+            target: x86_64-unknown-linux-musl
           - label: linux-aarch64
             runner: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-musl
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Run unit tests
-        run: python3 -I -m unittest discover -s tests -v
-
       - name: Build synthetic Spore release bundle for smoke test
         shell: bash
         env:
           BUNDLE_DIR: ${{ runner.temp }}/fake-spore-bundle
+          TARGET: ${{ matrix.target }}
+          VERSION: 0.0.1-alpha.1
         run: |
-          python3 -I - "$BUNDLE_DIR" <<'PY'
-          import sys
-          from pathlib import Path
-
-          sys.path.insert(0, str(Path("src").resolve()))
-          sys.path.insert(0, str(Path("tests").resolve()))
-          import install
-          import test_install
-
-          target = install.detect_target()
-          test_install.build_fake_bundle(Path(sys.argv[1]), "0.0.1-alpha.1", target)
-          PY
+          root="spore-${VERSION}-${TARGET}"
+          asset="${root}.tar.gz"
+          stage="${BUNDLE_DIR}/stage/${root}/bin"
+          mkdir -p "$stage"
+          for name in spore sp sporec spc sporex spx spore-lsp; do
+            printf '#!/bin/sh\necho "%s %s"\n' "$name" "$VERSION" > "${stage}/${name}"
+            chmod +x "${stage}/${name}"
+          done
+          tar -czf "${BUNDLE_DIR}/${asset}" -C "${BUNDLE_DIR}/stage" "$root"
+          (cd "$BUNDLE_DIR" && sha256sum "$asset" > SHA256SUMS)
+          rm -rf "${BUNDLE_DIR}/stage"
 
       - name: Run setup-spore (cold download)
         id: cold

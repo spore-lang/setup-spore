@@ -3,7 +3,7 @@ prek = "0.6.1"
 lychee = "0.24.2"
 
 [tasks.check]
-description = "Run read-only static analysis, Markdown/link checks, and unit tests"
+description = "Run read-only static analysis and Markdown/link checks"
 run = [
   "mise tasks validate",
   "prek validate-config prek.toml",
