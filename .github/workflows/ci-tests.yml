@@ -1,6 +1,9 @@
 name: CI - Tests
 
 on:
+  merge_group:
+    branches: [main]
+    types: [checks_requested]
   push:
     branches: [main]
   pull_request:
@@ -109,3 +112,15 @@ jobs:
         run: |
           test "$OUT_CACHE_HIT" = "true"
           test "$OUT_BIN_DIR" = "$COLD_BIN_DIR"
+
+  required:
+    name: All Required Checks Passed (Tests)
+    needs: [test-action]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
+        with:
+          jobs: ${{ toJSON(needs) }}
