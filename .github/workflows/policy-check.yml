@@ -1,19 +1,24 @@
-name: Policy - PR
+name: Policy - Check
 
 on:
+  merge_group:
+    branches: [main]
+    types: [checks_requested]
   pull_request:
     types: [opened, edited, reopened, synchronize, ready_for_review]
 
-permissions:
-  contents: read
-  pull-requests: read
+permissions: {}
 
 concurrency:
-  group: policy-pr-${{ github.event.pull_request.number || github.ref }}
+  group: policy-check-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
   pr-message:
+    if: github.event_name == 'pull_request'
+    permissions:
+      contents: read
+      pull-requests: read
     name: PR message
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -37,7 +42,6 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
 
       - name: Check PR title
-        if: ${{ fromJSON(steps.pr.outputs.data).user.type != 'Bot' }}
         uses: zendev-lab/zendev/actions/validate-title@66d020624b6d3e318c3e5c26acab29458998b74d # v0.6.0
         with:
           text: ${{ fromJSON(steps.pr.outputs.data).title }}
@@ -48,3 +52,15 @@ jobs:
         uses: zendev-lab/zendev/actions/validate-body@66d020624b6d3e318c3e5c26acab29458998b74d # v0.6.0
         with:
           body: ${{ fromJSON(steps.pr.outputs.data).body }}
+
+  required:
+    name: All Required Checks Passed (Policy)
+    needs: [pr-message]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
+        with:
+          jobs: ${{ toJSON(needs) }}
+          allowed-skips: ${{ github.event_name == 'merge_group' && 'pr-message' || '' }}
