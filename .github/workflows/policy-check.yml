@@ -42,7 +42,6 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
 
       - name: Check PR title
-        if: ${{ fromJSON(steps.pr.outputs.data).user.type != 'Bot' }}
         uses: zendev-lab/zendev/actions/validate-title@66d020624b6d3e318c3e5c26acab29458998b74d # v0.6.0
         with:
           text: ${{ fromJSON(steps.pr.outputs.data).title }}
